@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Heritage Fairytale - Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&family=Pacifico&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #f9a8d4;
+            --secondary: #38bdf8;
+            --accent: #fb7185;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #fdf2f8 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #475569;
+        }
+
+        .font-pacifico { font-family: 'Pacifico', cursive; }
+
+        .cloud {
+            position: absolute;
+            background: white;
+            border-radius: 50px;
+            opacity: 0.5;
+            filter: blur(25px);
+            z-index: -1;
+            animation: floatCloud linear infinite;
+        }
+
+        @keyframes floatCloud {
+            from { transform: translateX(-300px); }
+            to { transform: translateX(110vw); }
+        }
+
+        .box-item {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.03), inset 0 -4px 0 rgba(0,0,0,0.05);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            border: 4px solid white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: var(--secondary);
+            font-weight: 700;
+            position: relative;
+        }
+
+        .box-item:hover:not(.opened) {
+            transform: translateY(-8px) scale(1.05) rotate(1deg);
+            border-color: var(--primary);
+            color: var(--primary);
+            box-shadow: 0 15px 30px rgba(249, 168, 212, 0.3);
+        }
+
+        .box-item.opened {
+            background: #f8fafc;
+            color: #cbd5e1;
+            border-color: #e2e8f0;
+            cursor: not-allowed;
+            transform: scale(0.95);
+            box-shadow: none;
+        }
+
+        .team-badge {
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 24px;
+            padding: 16px;
+            text-align: center;
+            border: 4px solid transparent;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+
+        .team-badge.active {
+            border-color: var(--accent);
+            background: white;
+            box-shadow: 0 10px 25px rgba(251, 113, 133, 0.2);
+            transform: translateY(-4px);
+        }
+
+        .answer-choice {
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 20px;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+            text-align: left;
+            width: 100%;
+            margin-bottom: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .answer-choice:hover:not(:disabled) {
+            background: #fdf2f8;
+            border-color: var(--primary);
+            transform: scale(1.02);
+            padding-left: 28px;
+        }
+
+        .sweet-modal {
+            background: white;
+            border-radius: 40px;
+            border: 12px solid #fbcfe8;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        /* Timer Circle Styling */
+        .timer-container {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 80px;
+            height: 80px;
+        }
+        .timer-svg {
+            transform: rotate(-90deg);
+        }
+        .timer-circle {
+            fill: none;
+            stroke-width: 6;
+            stroke-linecap: round;
+            stroke: #e2e8f0;
+        }
+        .timer-progress {
+            fill: none;
+            stroke-width: 6;
+            stroke-linecap: round;
+            stroke: var(--primary);
+            stroke-dasharray: 226.08;
+            stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear, stroke 0.3s;
+        }
+        .timer-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: 800;
+            font-size: 1.5rem;
+            color: #475569;
+        }
+        .timer-urgent {
+            stroke: var(--accent);
+            animation: pulse 0.5s infinite alternate;
+        }
+        @keyframes pulse {
+            from { transform: translate(-50%, -50%) scale(1); }
+            to { transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        .progress-bar {
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        
+        .progress-inner {
+            height: 100%;
+            background: var(--primary);
+            transition: width 0.5s ease;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <!-- Decorative Clouds -->
+    <div class="cloud w-64 h-24 top-10" style="animation-duration: 25s;"></div>
+    <div class="cloud w-80 h-32 top-40 left-1/3" style="animation-duration: 35s;"></div>
+    <div class="cloud w-48 h-20 bottom-20 right-20" style="animation-duration: 20s;"></div>
+
+    <div class="max-w-6xl mx-auto h-full flex flex-col relative z-10">
+        <!-- Game Header -->
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <div class="text-center md:text-left">
+                <h1 class="text-5xl font-pacifico text-pink-400 drop-shadow-sm">Heritage Fairytale</h1>
+                <p class="text-sky-400 font-bold uppercase tracking-[0.2em] text-[10px] mt-1">Discover World Heritage</p>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="bg-white/90 backdrop-blur-md px-8 py-3 rounded-full border-2 border-pink-100 text-pink-500 font-bold shadow-lg flex items-center gap-2">
+                    <span class="animate-bounce">✨</span>
+                    <span>Turn:</span>
+                    <span id="turn-name" class="text-xl">Team 1</span>
+                </div>
+                <button onclick="toggleMusic()" class="w-14 h-14 bg-white rounded-full shadow-lg flex items-center justify-center hover:bg-pink-50 transition active:scale-95 border-2 border-white">
+                    <span id="music-icon" class="text-2xl">🎵</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Team Scoreboard -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div id="team-0" class="team-badge active">
+                <div class="text-4xl mb-1">🦄</div>
+                <div class="font-bold text-gray-500 text-sm uppercase mb-1">Team 1</div>
+                <div id="score-0" class="text-4xl font-bold text-pink-500">0</div>
+                <div class="progress-bar"><div class="progress-inner" id="progress-0" style="width: 0%"></div></div>
+            </div>
+            <div id="team-1" class="team-badge">
+                <div class="text-4xl mb-1">🐰</div>
+                <div class="font-bold text-gray-500 text-sm uppercase mb-1">Team 2</div>
+                <div id="score-1" class="text-4xl font-bold text-sky-500">0</div>
+                <div class="progress-bar"><div class="progress-inner" id="progress-1" style="width: 0%"></div></div>
+            </div>
+            <div id="team-2" class="team-badge">
+                <div class="text-4xl mb-1">🦊</div>
+                <div class="font-bold text-gray-500 text-sm uppercase mb-1">Team 3</div>
+                <div id="score-2" class="text-4xl font-bold text-emerald-500">0</div>
+                <div class="progress-bar"><div class="progress-inner" id="progress-2" style="width: 0%"></div></div>
+            </div>
+            <div id="team-3" class="team-badge">
+                <div class="text-4xl mb-1">🐼</div>
+                <div class="font-bold text-gray-500 text-sm uppercase mb-1">Team 4</div>
+                <div id="score-3" class="text-4xl font-bold text-violet-500">0</div>
+                <div class="progress-bar"><div class="progress-inner" id="progress-3" style="width: 0%"></div></div>
+            </div>
+        </div>
+
+        <!-- Question Grid -->
+        <div class="flex-grow grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 mb-10" id="grid-container"></div>
+    </div>
+
+    <!-- Question Modal -->
+    <div id="modal-q" class="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="sweet-modal w-full max-w-2xl p-8 md:p-12 shadow-2xl relative">
+            <!-- Countdown Timer -->
+            <div class="timer-container">
+                <svg class="timer-svg" width="80" height="80">
+                    <circle class="timer-circle" cx="40" cy="40" r="36"></circle>
+                    <circle id="timer-bar" class="timer-progress" cx="40" cy="40" r="36"></circle>
+                </svg>
+                <div id="timer-display" class="timer-text">30</div>
+            </div>
+
+            <div id="q-points" class="inline-block bg-pink-100 text-pink-500 px-4 py-1 rounded-full font-black text-sm mb-4">10 POINTS</div>
+            <h2 id="q-text" class="text-2xl md:text-3xl font-bold text-slate-800 mb-8 leading-tight pr-16"></h2>
+            
+            <div id="options-list" class="space-y-3"></div>
+
+            <div id="next-action" class="mt-8 flex justify-end hidden">
+                <button onclick="closeModal(true)" class="bg-pink-500 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:bg-pink-600 hover:scale-105 active:scale-95 transition-all flex items-center gap-2">
+                    Next <span>➜</span>
+                </button>
+            </div>
+
+            <!-- Steal Panel -->
+            <div id="steal-panel" class="absolute inset-0 bg-white/95 hidden flex flex-col items-center justify-center text-center p-8 z-20">
+                <div class="text-7xl mb-6">🔔</div>
+                <h3 id="steal-title" class="text-3xl font-black text-pink-500 mb-3">Incorrect!</h3>
+                <p id="steal-desc" class="text-slate-500 mb-10 text-lg">Opportunity for other teams to steal!</p>
+                <div class="flex flex-wrap justify-center gap-4" id="steal-btns"></div>
+                <button onclick="closeModal(true)" class="mt-10 text-slate-400 font-bold hover:text-slate-600 transition uppercase text-sm tracking-widest">Skip this question</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lucky Day Modal -->
+    <div id="modal-lucky" class="fixed inset-0 bg-pink-400/95 z-[60] hidden flex items-center justify-center p-6 text-white">
+        <div class="text-center">
+            <div class="text-[12rem] leading-none mb-4 animate-bounce">🎁</div>
+            <h2 class="text-6xl font-pacifico mb-4">LUCKY DAY!</h2>
+            <div class="text-4xl font-bold opacity-90 mb-12">You found a treasure! (+25 Points)</div>
+            <button onclick="confirmLucky()" class="bg-white text-pink-500 px-16 py-6 rounded-full font-black text-2xl shadow-2xl hover:scale-110 active:scale-95 transition-all uppercase">Next</button>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="modal-victory" class="fixed inset-0 bg-white z-[70] hidden flex flex-col items-center justify-center p-8">
+        <div class="max-w-2xl text-center">
+            <div class="text-9xl mb-8">🏆</div>
+            <h2 class="text-4xl font-pacifico text-slate-400 mb-4">The winner is...</h2>
+            <h3 id="winner-text" class="text-7xl md:text-8xl font-black text-pink-500 mb-12 uppercase tracking-tighter italic">TEAM 1</h3>
+            <div class="flex flex-col md:flex-row gap-4 justify-center">
+                <button onclick="location.reload()" class="bg-pink-500 text-white px-12 py-5 rounded-full font-black text-2xl shadow-xl hover:bg-pink-600 transition">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <script>
+        const QUESTIONS_COUNT = 8;
+        const TIME_LIMIT = 30;
+        
+        // Game Questions Content
+        const questions = [
+            { q: "Which country raises money from the public for restoring its heritage?", options: ["A. Italy", "B. Australia", "C. Spain"], correct: 0, points: 10, type: "normal" },
+            { q: "Which country organises successful festivals that attract visitors from around the world?", options: ["A. Spain", "B. Australia", "C. Italy"], correct: 0, points: 10, type: "normal" },
+            { q: "Which country fines people heavily if they damage its heritage?", options: ["A. Spain", "B. Australia", "C. Italy"], correct: 1, points: 10, type: "normal" },
+            { q: "Loveitaly uses its _______ to reach all the people around the world who love Italy.", options: ["A. stories", "B. website", "C. account"], correct: 1, points: 10, type: "normal" },
+            { q: "How much money do individuals and companies have to pay for any damage to heritage sites in Australia?", options: ["A. US$1,000 to US$5,000", "B. 1,000 VND to 5,000 VND", "C. AU$1,000 to AU$5,000"], correct: 2, points: 10, type: "normal" },
+            { q: "What do people use to throw at each other in La Tomatina Festival?", options: ["A. potatoes", "B. tomatoes", "C. water"], correct: 1, points: 10, type: "normal" },
+            { type: "lucky", points: 25 },
+            { type: "lucky", points: 25 }
+        ];
+
+        let state = {
+            scores: [0, 0, 0, 0],
+            currentTeam: 0,
+            activeTeam: 0,
+            isStealing: false,
+            activeQ: null,
+            opened: 0,
+            timeLeft: TIME_LIMIT,
+            timerId: null
+        };
+
+        const sfx = {
+            bg: new Audio('https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3'),
+            correct: new Audio('https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3'),
+            wrong: new Audio('https://assets.mixkit.co/active_storage/sfx/256/256-preview.mp3'),
+            lucky: new Audio('https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3'),
+            victory: new Audio('https://assets.mixkit.co/active_storage/sfx/2018/2018-preview.mp3'),
+            tiktak: new Audio('https://assets.mixkit.co/active_storage/sfx/2600/2600-preview.mp3')
+        };
+
+        function playSfx(audio, vol = 1) {
+            if (!audio) return;
+            audio.volume = vol;
+            audio.currentTime = 0;
+            audio.play().catch(e => {});
+        }
+
+        function toggleMusic() {
+            const bg = sfx.bg;
+            if (bg.paused) {
+                bg.volume = 0.05;
+                bg.loop = true;
+                bg.play().then(() => {
+                    document.getElementById('music-icon').innerText = "🌸";
+                }).catch(() => {});
+            } else {
+                bg.pause();
+                document.getElementById('music-icon').innerText = "🎵";
+            }
+        }
+
+        function init() {
+            const grid = document.getElementById('grid-container');
+            const shuffled = [...questions].sort(() => Math.random() - 0.5);
+            
+            shuffled.forEach((q, i) => {
+                const box = document.createElement('div');
+                box.className = 'box-item aspect-square';
+                box.innerHTML = `<span>${i + 1}</span>`;
+                box.onclick = () => handleOpen(i, q, box);
+                grid.appendChild(box);
+            });
+            updateUI();
+        }
+
+        function startTimer() {
+            clearInterval(state.timerId);
+            state.timeLeft = TIME_LIMIT;
+            updateTimerUI();
+            
+            state.timerId = setInterval(() => {
+                state.timeLeft--;
+                updateTimerUI();
+                
+                if (state.timeLeft <= 10 && state.timeLeft > 0) {
+                    playSfx(sfx.tiktak, 0.3);
+                }
+                
+                if (state.timeLeft <= 0) {
+                    clearInterval(state.timerId);
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            const display = document.getElementById('timer-display');
+            const bar = document.getElementById('timer-bar');
+            display.innerText = state.timeLeft;
+            
+            const circumference = 226.08;
+            const offset = circumference - (state.timeLeft / TIME_LIMIT) * circumference;
+            bar.style.strokeDashoffset = offset;
+            
+            if (state.timeLeft <= 10) {
+                display.classList.add('timer-urgent', 'text-rose-500');
+                bar.classList.add('timer-urgent');
+            } else {
+                display.classList.remove('timer-urgent', 'text-rose-500');
+                bar.classList.remove('timer-urgent');
+            }
+        }
+
+        function handleTimeOut() {
+            playSfx(sfx.wrong, 0.3);
+            if (!state.isStealing) {
+                showSteal("Time's Up!", "No points for Team " + (state.currentTeam + 1) + ". Steal opportunity!");
+            } else {
+                const btns = document.querySelectorAll('.answer-choice');
+                const correctBtn = Array.from(btns)[state.activeQ.correct];
+                correctBtn.classList.add('bg-emerald-500', 'text-white', 'border-emerald-600');
+                document.getElementById('next-action').classList.remove('hidden');
+            }
+        }
+
+        function handleOpen(idx, q, el) {
+            if (el.classList.contains('opened')) return;
+            el.classList.add('opened');
+            el.innerHTML = `<span class="text-4xl animate-pulse">🌟</span>`;
+            state.activeQ = q;
+            state.activeTeam = state.currentTeam;
+            state.isStealing = false;
+            state.opened++;
+            if (q.type === 'lucky') setTimeout(showLucky, 300);
+            else setTimeout(showQuestion, 300);
+        }
+
+        function showQuestion() {
+            const modal = document.getElementById('modal-q');
+            const list = document.getElementById('options-list');
+            modal.classList.remove('hidden');
+            document.getElementById('q-text').innerText = state.activeQ.q;
+            document.getElementById('q-points').innerText = `${state.activeQ.points} POINTS`;
+            document.getElementById('steal-panel').classList.add('hidden');
+            document.getElementById('next-action').classList.add('hidden');
+            list.innerHTML = '';
+            state.activeQ.options.forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'answer-choice';
+                btn.innerHTML = `<span>${opt}</span>`;
+                btn.onclick = () => checkAnswer(i, btn);
+                list.appendChild(btn);
+            });
+            startTimer();
+        }
+
+        function checkAnswer(idx, btn) {
+            clearInterval(state.timerId);
+            const isCorrect = idx === state.activeQ.correct;
+            const btns = document.querySelectorAll('.answer-choice');
+            btns.forEach(b => b.disabled = true);
+
+            if (isCorrect) {
+                btn.classList.add('bg-emerald-500', 'border-emerald-600', 'text-white');
+                playSfx(sfx.correct, 0.4);
+                confetti({ 
+                    particleCount: 150, 
+                    spread: 70, 
+                    origin: { y: 0.6 },
+                    colors: ['#f9a8d4', '#38bdf8', '#fb7185'] 
+                });
+                state.scores[state.activeTeam] += state.activeQ.points;
+                document.getElementById('next-action').classList.remove('hidden');
+            } else {
+                btn.classList.add('bg-rose-500', 'border-rose-600', 'text-white');
+                playSfx(sfx.wrong, 0.3);
+                
+                if (!state.isStealing) {
+                    setTimeout(() => showSteal("Incorrect!", "Opportunity for other teams to steal!"), 800);
+                } else {
+                    const correctBtn = Array.from(btns)[state.activeQ.correct];
+                    correctBtn.classList.add('bg-emerald-500', 'text-white', 'border-emerald-600');
+                    document.getElementById('next-action').classList.remove('hidden');
+                }
+            }
+            updateUI();
+        }
+
+        function showSteal(title, desc) {
+            clearInterval(state.timerId);
+            state.isStealing = true;
+            const panel = document.getElementById('steal-panel');
+            const container = document.getElementById('steal-btns');
+            document.getElementById('steal-title').innerText = title || "Incorrect!";
+            document.getElementById('steal-desc').innerText = desc || "Opportunity for other teams to steal!";
+            container.innerHTML = '';
+            const teams = [0, 1, 2, 3].filter(i => i !== state.currentTeam);
+            teams.forEach(i => {
+                const btn = document.createElement('button');
+                btn.className = 'bg-sky-500 text-white px-8 py-3 rounded-full font-black shadow-lg hover:bg-sky-600 hover:scale-105 active:scale-95 transition-all uppercase text-sm';
+                btn.innerText = `Team ${i+1}`;
+                btn.onclick = () => {
+                    state.activeTeam = i;
+                    panel.classList.add('hidden');
+                    document.querySelectorAll('.answer-choice').forEach(b => {
+                        if(!b.classList.contains('bg-rose-500')) b.disabled = false;
+                    });
+                    startTimer();
+                };
+                container.appendChild(btn);
+            });
+            panel.classList.remove('hidden');
+        }
+
+        function showLucky() {
+            playSfx(sfx.lucky, 0.4);
+            document.getElementById('modal-lucky').classList.remove('hidden');
+            confetti({ particleCount: 250, spread: 120, origin: { y: 0.5 } });
+        }
+
+        function confirmLucky() {
+            state.scores[state.currentTeam] += state.activeQ.points;
+            document.getElementById('modal-lucky').classList.add('hidden');
+            closeModal(true);
+        }
+
+        function closeModal(next) {
+            clearInterval(state.timerId);
+            document.getElementById('modal-q').classList.add('hidden');
+            if (next) {
+                if (state.opened >= QUESTIONS_COUNT) setTimeout(showVictory, 500);
+                else {
+                    state.currentTeam = (state.currentTeam + 1) % 4;
+                    updateUI();
+                }
+            }
+        }
+
+        function updateUI() {
+            state.scores.forEach((s, i) => {
+                document.getElementById(`score-${i}`).innerText = s;
+                document.getElementById(`team-${i}`).classList.toggle('active', i === state.currentTeam);
+                const progress = Math.min((s / 100) * 100, 100);
+                document.getElementById(`progress-${i}`).style.width = `${progress}%`;
+            });
+            document.getElementById('turn-name').innerText = `Team ${state.currentTeam + 1}`;
+        }
+
+        function showVictory() {
+            let max = Math.max(...state.scores);
+            let winners = [];
+            state.scores.forEach((s, i) => { if (s === max) winners.push(`Team ${i+1}`); });
+            document.getElementById('winner-text').innerText = winners.join(" & ");
+            document.getElementById('modal-victory').classList.remove('hidden');
+            playSfx(sfx.victory, 0.5);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
